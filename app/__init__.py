@@ -1,5 +1,5 @@
 import os
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, send_from_directory, send_file, request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from dotenv import load_dotenv
@@ -32,10 +32,10 @@ def create_app(test_config=None):
     @jwt.expired_token_loader
     def expired(jwt_header, jwt_payload): return jsonify(code=401, msg='令牌已过期', data=None), 401
     @app.errorhandler(400)
-    def bad(e): return jsonify(code=400,msg='请求参数不合法',data=None) if app.request.path.startswith('/api/') else ('API 正在运行，请启动 frontend', 400)
+    def bad(e): return jsonify(code=400,msg='请求参数不合法',data=None) if request.path.startswith('/api/') else ('API 正在运行，请启动 frontend', 400)
     @app.errorhandler(404)
     def notfound(e):
-        if app.request.path.startswith('/api/'): return jsonify(code=404,msg='资源不存在',data=None),404
+        if request.path.startswith('/api/'): return jsonify(code=404,msg='资源不存在',data=None),404
         dist=os.path.join(app.root_path,'..','frontend','dist')
         if os.path.exists(os.path.join(dist,'index.html')): return send_from_directory(dist,'index.html')
         return jsonify(code=0,msg='ok',data={'message':'API 正在运行，请 cd frontend && npm run dev'})
@@ -50,5 +50,9 @@ def create_app(test_config=None):
         if os.path.exists(os.path.join(dist,'index.html')): return send_from_directory(dist,'index.html')
         return jsonify(code=0,msg='ok',data={'message':'API 正在运行，请 cd frontend && npm run dev'})
     @app.route('/assets/<path:filename>')
-    def assets(filename): return send_from_directory(os.path.join(app.root_path,'..','frontend','dist','assets'),filename)
+    def assets(filename):
+        path=os.path.join(app.root_path,'..','frontend','dist','assets',filename)
+        ext=os.path.splitext(filename)[1].lower()
+        mime={'.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg'}.get(ext)
+        return send_file(path,mimetype=mime) if mime else send_from_directory(os.path.dirname(path),os.path.basename(path))
     return app
