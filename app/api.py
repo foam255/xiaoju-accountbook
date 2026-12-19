@@ -83,11 +83,8 @@ def records():
         try: q=q.filter_by(category_id=int(cat))
         except: return err('分类参数不合法')
     total=q.count(); items=q.order_by(Transaction.txn_date.desc(),Transaction.id.desc()).offset((page-1)*10).limit(10).all()
-    sq=Transaction.query.filter_by(user_id=uid())
-    if month:
-        s,e=month_bounds(month); sq=sq.filter(Transaction.txn_date.between(s,e))
-    income=sum((x.amount for x in sq.filter_by(type='income').all()),Decimal('0')); expense=sum((x.amount for x in sq.filter_by(type='expense').all()),Decimal('0'))
-    return ok({'items':[tx_json(x) for x in items],'pagination':{'page':page,'per_page':10,'total':total,'pages':(total+9)//10},'summary':{'income':float(income),'expense':float(expense),'balance':float(income-expense),'month':month or ''}})
+    agg=summary(month or None)
+    return ok({'items':[tx_json(x) for x in items],'pagination':{'page':page,'per_page':10,'total':total,'pages':(total+9)//10},'summary':{'income':agg['income'],'expense':agg['expense'],'balance':agg['balance'],'month':month or ''}})
 
 @bp.post('/records')
 @jwt_required()
@@ -115,9 +112,13 @@ def record_delete(rid):
     db.session.delete(t); db.session.commit(); return ok({'deleted':True})
 
 def summary(month):
-    q=Transaction.query.filter_by(user_id=uid());
-    if month:s,e=month_bounds(month); q=q.filter(Transaction.txn_date.between(s,e))
-    inc=sum((x.amount for x in q.filter_by(type='income').all()),Decimal('0')); exp=sum((x.amount for x in q.filter_by(type='expense').all()),Decimal('0'))
+    params={'uid':uid()}; where='t.user_id=:uid'
+    if month:
+        s,e=month_bounds(month); where+=' AND t.txn_date BETWEEN :start AND :end'; params.update(start=s,end=e)
+    row=db.session.execute(text(f'''SELECT COALESCE(SUM(CASE WHEN t.type='income' THEN t.amount ELSE 0 END),0) AS income,
+                                           COALESCE(SUM(CASE WHEN t.type='expense' THEN t.amount ELSE 0 END),0) AS expense
+                                    FROM transactions t WHERE {where}'''),params).mappings().one()
+    inc=Decimal(str(row['income'] or 0)); exp=Decimal(str(row['expense'] or 0))
     b=Budget.query.filter_by(user_id=uid(),year_month=month).first() if month else None; status,usage,remain=budget_info(exp,b.amount if b else 0)
     return {'income':float(inc),'expense':float(exp),'balance':float(inc-exp),'budget':float(b.amount) if b else None,'budget_usage':usage,'budget_status':status,'budget_remaining':remain}
 
@@ -130,20 +131,28 @@ def stats():
     if cat:
         try: cat=int(cat)
         except:return err('分类参数不合法')
-    s,e=month_bounds(month); q=Transaction.query.filter_by(user_id=uid()).filter(Transaction.txn_date.between(s,e));
-    if cat:q=q.filter_by(category_id=cat)
-    pieq=q.filter_by(type=focus).all(); pie={}
-    for x in pieq: pie[Category.query.get(x.category_id).name]=pie.get(Category.query.get(x.category_id).name,0)+float(x.amount)
-    mlist=months6(month); inc=[];exp=[]
-    for m in mlist:
-        a,b=month_bounds(m); qq=Transaction.query.filter_by(user_id=uid()).filter(Transaction.txn_date.between(a,b));
-        if cat:qq=qq.filter_by(category_id=cat)
-        inc.append(float(sum((x.amount for x in qq.filter_by(type='income').all()),Decimal('0')))); exp.append(float(sum((x.amount for x in qq.filter_by(type='expense').all()),Decimal('0'))))
-    days=[f'{i:02d}' for i in range(1,(e-s).days+1+1)]; vals=[]
-    for i in range(1,len(days)+1):
-        qq=q.filter(Transaction.txn_date==date(s.year,s.month,i),Transaction.type==focus); vals.append(float(sum((x.amount for x in qq.all()),Decimal('0'))))
+    s,e=month_bounds(month); params={'uid':uid(),'focus':focus,'start':s,'end':e}; cat_clause=''
+    if cat: cat_clause=' AND t.category_id=:category_id'; params['category_id']=cat
+    pie_rows=db.session.execute(text(f'''SELECT c.id AS category_id,c.name AS name,COALESCE(SUM(t.amount),0) AS value
+                                         FROM transactions t JOIN categories c ON c.id=t.category_id
+                                         WHERE t.user_id=:uid AND t.type=:focus AND t.txn_date BETWEEN :start AND :end{cat_clause}
+                                         GROUP BY c.id,c.name ORDER BY value DESC'''),params).mappings().all()
+    pie=[{'name':r['name'],'value':float(r['value'] or 0)} for r in pie_rows]
+    mlist=months6(month); window_start=month_bounds(mlist[0])[0]
+    if db.engine.dialect.name=='sqlite': month_expr="strftime('%Y-%m', t.txn_date)"; day_expr="CAST(strftime('%d', t.txn_date) AS INTEGER)"
+    else: month_expr="DATE_FORMAT(t.txn_date, :month_fmt)"; day_expr='DAY(t.txn_date)'
+    bar_rows=db.session.execute(text(f'''SELECT {month_expr} AS ym_label,t.type,COALESCE(SUM(t.amount),0) AS total
+                                         FROM transactions t WHERE t.user_id=:uid AND t.txn_date BETWEEN :window_start AND :end{cat_clause}
+                                         GROUP BY {month_expr},t.type'''),{**params,'window_start':window_start,'month_fmt':'%Y-%m'}).mappings().all()
+    bar_map={(r['ym_label'],r['type']):float(r['total'] or 0) for r in bar_rows}
+    inc=[bar_map.get((m,'income'),0.0) for m in mlist]; exp=[bar_map.get((m,'expense'),0.0) for m in mlist]
+    line_rows=db.session.execute(text(f'''SELECT {day_expr} AS day,COALESCE(SUM(t.amount),0) AS total
+                                          FROM transactions t WHERE t.user_id=:uid AND t.type=:focus AND t.txn_date BETWEEN :start AND :end{cat_clause}
+                                          GROUP BY {day_expr} ORDER BY day'''),params).mappings().all()
+    line_map={int(r['day']):float(r['total'] or 0) for r in line_rows}
+    days=[f'{i:02d}' for i in range(1,(e-s).days+2)]; vals=[line_map.get(i,0.0) for i in range(1,len(days)+1)]
     visible=['income','expense'] if typ=='all' else [typ]
-    return ok({'month':month,'focus_type':focus,'summary':summary(month),'pie':{'type':focus,'items':[{'name':k,'value':v} for k,v in pie.items()]},'bar':{'months':mlist,'income':inc,'expense':exp,'visible_types':visible},'line':{'type':focus,'days':days,'values':vals}})
+    return ok({'month':month,'focus_type':focus,'summary':summary(month),'pie':{'type':focus,'items':pie},'bar':{'months':mlist,'income':inc,'expense':exp,'visible_types':visible},'line':{'type':focus,'days':days,'values':vals}})
 
 @bp.route('/budget',methods=['GET','POST','PUT'])
 @jwt_required()
