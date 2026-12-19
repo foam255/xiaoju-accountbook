@@ -1,0 +1,1 @@
+import axios from "axios";const h=axios.create({baseURL:"/api"});h.interceptors.request.use(c=>{const t=localStorage.getItem("token");if(t)c.headers.Authorization="Bearer "+t;return c});h.interceptors.response.use(r=>r.data,e=>Promise.reject(e.response?.data||{msg:"网络错误"}));export default h
