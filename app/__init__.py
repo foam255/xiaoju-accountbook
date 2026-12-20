@@ -51,8 +51,11 @@ def create_app(test_config=None):
         return jsonify(code=0,msg='ok',data={'message':'API 正在运行，请 cd frontend && npm run dev'})
     @app.route('/assets/<path:filename>')
     def assets(filename):
-        path=os.path.join(app.root_path,'..','frontend','dist','assets',filename)
-        ext=os.path.splitext(filename)[1].lower()
+        assets_dir=os.path.realpath(os.path.join(app.root_path,'..','frontend','dist','assets'))
+        path=os.path.realpath(os.path.join(assets_dir,filename))
+        if os.path.commonpath([assets_dir,path])!=assets_dir or not os.path.isfile(path):
+            return jsonify(code=404,msg='资源不存在',data=None),404
+        ext=os.path.splitext(path)[1].lower()
         mime={'.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg'}.get(ext)
         return send_file(path,mimetype=mime) if mime else send_from_directory(os.path.dirname(path),os.path.basename(path))
     return app
