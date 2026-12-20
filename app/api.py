@@ -1,4 +1,6 @@
-from flask import Blueprint, request, jsonify
+import csv
+import io
+from flask import Blueprint, request, jsonify, Response
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from sqlalchemy import text
 from datetime import date
@@ -32,7 +34,13 @@ def login():
 def me(): u=user(); return ok({'id':u.id,'username':u.username})
 @bp.route('/auth/logout',methods=['POST'])
 @jwt_required()
-def logout(): return ok({'logged_out':True})
+def logout():
+    # 本项目使用 Authorization 头携带 JWT，服务端并不下发认证 Cookie；
+    # 这里仍显式过期常见认证 Cookie 名，确保浏览器端若曾存在同名 Cookie 会被一并清除。
+    resp,status=ok({'logged_out':True})
+    for name in ('access_token_cookie','refresh_token_cookie','session','csrf_access_token','csrf_refresh_token'):
+        resp.set_cookie(name,'',expires=0,max_age=0,path='/',samesite='Lax')
+    return resp,status
 @bp.get('/categories')
 @jwt_required()
 def categories():
@@ -110,6 +118,40 @@ def record_delete(rid):
     t=Transaction.query.filter_by(id=rid,user_id=uid()).first()
     if not t:return err('账单不存在',404)
     db.session.delete(t); db.session.commit(); return ok({'deleted':True})
+
+def _csv_safe_note(note):
+    """防止备注以公式起始字符开头时被 Excel 当作公式执行（CSV 注入）。"""
+    s=note or ''
+    return "'"+s if s[:1] in ('=','+','-','@','\t','\r') else s
+
+@bp.get('/records/export.csv')
+@jwt_required()
+def records_export():
+    """按当前筛选条件导出当前用户的全部账单（不分页），UTF-8 BOM + CSV。"""
+    month=request.args.get('month',''); typ=request.args.get('type','all'); cat=request.args.get('category_id')
+    if (month and not parse_month(month)) or typ not in ('all','income','expense'): return err('筛选参数不合法')
+    q=Transaction.query.filter_by(user_id=uid())
+    if month:
+        s,e=month_bounds(month); q=q.filter(Transaction.txn_date.between(s,e))
+    if typ!='all': q=q.filter_by(type=typ)
+    if cat not in (None,''):
+        try: cid=int(cat)
+        except (TypeError,ValueError): return err('分类参数不合法')
+        if not Category.query.filter_by(id=cid,user_id=uid()).first(): return err('分类不存在',404)
+        q=q.filter_by(category_id=cid)
+    rows=q.order_by(Transaction.txn_date.desc(),Transaction.id.desc()).all()
+    names={c.id:c.name for c in Category.query.filter_by(user_id=uid()).all()}
+    buf=io.StringIO(newline='')
+    writer=csv.writer(buf)
+    writer.writerow(['日期','类型','分类','金额','备注'])
+    for t in rows:
+        writer.writerow([t.txn_date.isoformat(),'收入' if t.type=='income' else '支出',names.get(t.category_id,''),f'{Decimal(t.amount):.2f}',_csv_safe_note(t.note)])
+    payload=('\ufeff'+buf.getvalue()).encode('utf-8')
+    fname=f'ledger_{month or "all"}_{date.today():%Y%m%d}.csv'
+    resp=Response(payload,status=200,content_type='text/csv; charset=utf-8')
+    resp.headers['Content-Disposition']=f'attachment; filename="{fname}"'
+    resp.headers['Cache-Control']='no-store'
+    return resp
 
 def summary(month):
     params={'uid':uid()}; where='t.user_id=:uid'
