@@ -20,8 +20,6 @@
 - [演示数据与统计口径](#演示数据与统计口径)
 - [API 一览](#api-一览)
 - [运行测试](#运行测试)
-- [课程文档](#课程文档)
-- [工具脚本](#工具脚本)
 - [已知限制与后续扩展](#已知限制与后续扩展)
 - [开源协议与致谢](#开源协议与致谢)
 
@@ -40,7 +38,7 @@
 | 预算管理 | 按月设置 / 修改预算，输入 0 保存即清除当月预算；展示当月支出、预算金额、使用率、剩余（或超出）金额、进度条与中文状态：`正常`（低于 80%）、`预算预警`（≥80% 且 <100%）、`已超预算`（≥100%）、`未设置预算`；未设置时使用率为 0，不做除零。 |
 | CSV 导出 | 账单页按当前筛选条件（月份 / 类型 / 分类）导出当前用户的全部匹配账单，不受分页限制；UTF-8 BOM 让 Excel 直接打开不乱码；表头 `日期,类型,分类,金额,备注`，金额固定两位小数，备注做公式注入防护；文件名 `ledger_<月份或all>_<YYYYMMDD>.csv`。 |
 | 响应式 | 媒体查询适配窄屏（≤700px）：统计图折叠为单列、汇总卡两列、分类管理单列、导航换行；390px 宽度下五个主要页面实测无横向溢出。 |
-| 工程质量 | 36 项 pytest 自动化测试；8 张真实浏览器截图；设计文档、开发日志、调试日志、AI 协作记录与课程设计报告（PDF / DOCX）齐备；报告生成与截图脚本可复用。 |
+| 工程质量 | 36 项 pytest 自动化测试；8 张真实浏览器截图；数据库建表与演示数据脚本齐备。 |
 
 ## 界面预览
 
@@ -95,7 +93,6 @@ flowchart LR
 | 构建工具 | Vite / @vitejs/plugin-vue | ^6.2.0 / ^5.2.1；开发环境 Node.js v26.12.1、npm 11.20.0（要求 Node.js 18+） |
 | 数据库 | MySQL | 8.x（实测 8.0.42），字符集 utf8mb4 |
 | 测试 | pytest / requests | 8.4.2 / 2.32.5（requests 仅用于辅助 HTTP 核对脚本，应用运行时不使用） |
-| 文档工具 | python-docx / reportlab / Pillow | 1.2.0 / 4.4.3 / 13.0.0（报告生成与图表绘制脚本使用，应用运行时不依赖） |
 
 版本以 [`requirements.txt`](requirements.txt) 与 [`frontend/package.json`](frontend/package.json) 为准。
 
@@ -128,22 +125,11 @@ xiaoju-account-book/            # 本机目录名：课设/
 ├── tests/
 │   ├── conftest.py             # 每个用例独立的 SQLite 临时库与 auth fixture
 │   └── test_api.py             # 36 项 API 自动化测试
-├── docs/                       # 课程文档与报告
-│   ├── 设计文档.md
-│   ├── DEVELOPMENT_LOG.md
-│   ├── DEBUG_LOG.md
-│   ├── AI协作记录.md
-│   ├── 课程设计报告.pdf、课程设计报告.docx
-│   └── diagrams/               # architecture.png、er.png（报告用图）
 ├── screenshots/                # 8 张真实浏览器截图（1440px 宽）
-├── tools/
-│   ├── generate_report.py      # 生成架构图 / ER 图、DOCX 与 PDF 报告
-│   ├── docx_pdf_reportlab.py   # 用 reportlab 将报告 DOCX 渲染为 PDF
-│   └── capture_screenshots.mjs # Edge / Chrome 无头 + CDP 截图与界面断言
 ├── .env.example                # 环境变量模板（仅占位符）
 ├── .gitignore                  # 忽略 .env、.venv/、node_modules/、dist/ 等本地文件
 ├── LICENSE                     # MIT
-├── requirements.txt            # 后端、测试与文档工具依赖
+├── requirements.txt            # 后端与测试依赖（另含报告工具库）
 ├── run.py                      # 启动入口：python run.py（127.0.0.1:5000，debug=True）
 └── README.md
 ```
@@ -276,7 +262,7 @@ cd ..
 - [`database/seed.py`](database/seed.py) 以**运行当天**为基准，固定随机种子 `3017`，生成最近 6 个自然月的演示数据：每月 9 笔支出 + 3 笔收入，共 12 笔 × 6 个月 = **72 笔账单**；每月 1 条预算，共 **6 条预算**；分类直接取自 `app.utils.defaults()`，共 **15 个**（8 支出 + 7 收入）。
 - 每月 3 笔收入中固定包含“工资”“奖金”和 1 笔其他非工资 / 奖金类收入；支出金额在 20～180 元之间随机，便于展示分类占比。
 - 6 个月预算使用率从早到晚的目标值约为 **60%、68%、76%、105%、86%、72%**：当前月约 72%（正常）、上月约 86%（预算预警）、上上月约 105%（已超预算），更早的三个月均为正常。预算金额 = 当月支出 ÷ 目标比例（保留两位小数），因此实际使用率与目标值略有舍入差异；具体金额与月份随运行日期变化。
-- 仓库中的截图、测试断言与文档数值对应 **2026-12-26** 生成的演示库；演示数据均为脚本合成的虚拟账目，不代表真实用户账目。
+- 仓库中的截图与测试断言对应 **2026-12-26** 生成的演示库；演示数据均为脚本合成的虚拟账目，不代表真实用户账目。
 
 ### 预算状态规则
 
@@ -330,8 +316,6 @@ cd ..
 | GET | `/api/budget?month=` | 是 | 返回所选月份（默认当前月）的 `amount`、`budget`、`expense`、`budget_usage`、`budget_remaining`、`budget_status`；未设置时 `amount` 为 `null`、状态 `unset`、使用率 `0.0`。 |
 | POST / PUT | `/api/budget` | 是 | JSON：`month`（可省略，默认当前月，也可由查询参数传入）、`amount`（0～99,999,999.99，最多两位小数）；存在则更新、不存在则新增，`amount=0` 删除当月预算；返回最新预算状态对象；非法参数 400。 |
 
-更完整的字段、校验规则、ER 关系与 SQL 说明见 [`docs/设计文档.md`](docs/设计文档.md)。
-
 ## 运行测试
 
 ### 后端自动化测试
@@ -344,7 +328,7 @@ cd ..
 
 - 测试通过 Flask `test_client` 调用接口；[`tests/conftest.py`](tests/conftest.py) 为每个用例在 `tmp_path` 下新建独立的 SQLite 临时库（`TESTING=True`、`JWT_SECRET_KEY='test'`），用例结束后销毁，**不会读写或污染 MySQL 演示库 `sk3017_ledger`**，也不读取 `TEST_DATABASE_URL`。
 - [`tests/test_api.py`](tests/test_api.py) 共 36 个用例，覆盖：健康检查；注册 / 登录 / 重复注册 / 非法注册；未登录 401；15 个默认分类及顺序；分类新增 / 重名 / 默认分类删除拦截；账单新增、非法金额、非法日期、类型不匹配、列表、404、更新与删除、筛选与非法页码；统计默认口径、收入视图、工资奖金对账、非法月份、空月份；预算查询 / 设置 / 清零 / 非法参数 / 80% 与 100% 阈值边界；退出返回过期 Cookie 头；`/api/auth/me`；以及 CSV 导出 6 个用例（未登录 401、格式与转义、筛选且不分页、仅本人数据、非法参数、空数据仅表头）。
-- 说明：pytest 默认在 SQLite 临时库上运行，MySQL 专属的 `DATE_FORMAT` / `DAY` 聚合 SQL 由真实 MySQL 演示库上的运行、真实浏览器截图与文档中的实测记录验证。
+- 说明：pytest 默认在 SQLite 临时库上运行，MySQL 专属的 `DATE_FORMAT` / `DAY` 聚合 SQL 由真实 MySQL 演示库上的运行与真实浏览器截图验证。
 
 ### 前端构建验证
 
@@ -356,26 +340,7 @@ npm run build
 
 构建成功会在 `frontend/dist/` 生成静态产物（该目录不入库）。
 
-## 课程文档
-
-| 文档 | 内容 |
-| --- | --- |
-| [`docs/设计文档.md`](docs/设计文档.md) | 项目概述、技术栈、系统架构与模块职责、数据库 ER 关系与四张表字段 / 约束 / 索引、JWT 认证与退出清理流程、REST API、统计口径与三图 SQL、预算预警算法、输入校验与异常处理、前端设计、运行与测试、已知限制。 |
-| [`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md) | M0～M6 里程碑的开发进展、问题、产出与实测数据，需求变更记录与最终交付状态。 |
-| [`docs/DEBUG_LOG.md`](docs/DEBUG_LOG.md) | BUG-001～BUG-011 的真实现象、根因、解决方式与预防措施，以及需求澄清与复盘小结。 |
-| [`docs/AI协作记录.md`](docs/AI协作记录.md) | 8 条关键 AI 协作记录（意图、提示词、AI 回复摘要、自己的修改或采纳）与协作经验小结。 |
-| [`docs/课程设计报告.pdf`](docs/课程设计报告.pdf) · [`docs/课程设计报告.docx`](docs/课程设计报告.docx) | 课程设计报告：选题与功能、架构与数据库设计、核心实现与关键代码、8 张真实截图、实测与测试结果、问题与解决、总结与展望、AI 协作说明。报告封面的学生姓名、学号、教学班、递交日期等个人信息由作者本人补填后提交。 |
-| [`docs/diagrams/architecture.png`](docs/diagrams/architecture.png) · [`docs/diagrams/er.png`](docs/diagrams/er.png) | 报告使用的系统架构图与数据库 ER 图。 |
-
-## 工具脚本
-
-| 脚本 | 作用 | 用法 |
-| --- | --- | --- |
-| [`tools/generate_report.py`](tools/generate_report.py) | 用 Pillow 重绘 `docs/diagrams/` 下的架构图与 ER 图，用 python-docx 生成报告 DOCX，并默认调用 `docx_pdf_reportlab.py` 用 reportlab 渲染 PDF。 | `.\.venv\Scripts\python.exe tools\generate_report.py`（默认）；`--no-pdf` 只生成图表与 DOCX；`--diagrams-only` 只重绘两张图；`--word-pdf` 改用本机 Word COM 导出 PDF。 |
-| [`tools/docx_pdf_reportlab.py`](tools/docx_pdf_reportlab.py) | 按 DOCX 排版用 reportlab 直接渲染 PDF（微软雅黑 / Consolas 子集嵌入，不依赖 Microsoft Word）。 | 通常由 `generate_report.py` 自动调用。 |
-| [`tools/capture_screenshots.mjs`](tools/capture_screenshots.mjs) | 启动本机 Edge / Chrome 无头浏览器，经 CDP 真实登录演示账号，截取 8 张页面截图并执行界面断言。 | 先让 Flask 托管已构建的前端并连接已灌入演示数据的库，再执行 `node tools\capture_screenshots.mjs`。脚本默认访问 `http://127.0.0.1:5056`；若按上文在 5000 端口启动，可先执行 `$env:LEDGER_BASE = "http://127.0.0.1:5000"`。还支持 `EDGE_PATH`、`CDP_PORT`、`SHOT_OUT` 环境变量。 |
-
-> 上述报告生成与截图脚本会重写 `docs/`、`screenshots/` 下的已有产物，仅在想重新生成材料时运行。
+> 课程报告与日志等材料随课程材料单独提交。
 
 ## 已知限制与后续扩展
 
