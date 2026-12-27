@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}小橘记账本{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+{% if current_user %}
+<header class="app-topbar">
+  <div class="app-topbar-inner">
+    <a class="brand" href="{{ url_for('web.records') }}">
+      <span class="brand-mark" aria-hidden="true">¥</span>
+      <span>小橘记账本</span>
+    </a>
+    <nav class="tab-nav" aria-label="主导航">
+      {% for key, label in [('records', '账单'), ('stats', '统计'), ('budget', '预算'), ('categories', '分类')] %}
+      <a href="{{ url_for('web.' ~ key) }}" class="tab-item{% if active == key %} active{% endif %}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="topbar-user">
+      <span class="topbar-user-name" title="{{ current_user.username }}">{{ current_user.username }}</span>
+      <form method="post" action="{{ url_for('web.logout') }}" class="logout-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="logout-btn">退出</button>
+      </form>
+    </div>
+  </div>
+</header>
+<main class="page app-page">
+{% else %}
+<main class="auth-host">
+{% endif %}
+{% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

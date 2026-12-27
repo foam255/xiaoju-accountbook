@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block title %}账单明细 · 小橘记账本{% endblock %}
+{% block content %}
+{% include '_flash.html' %}
+<div class="page-head">
+  <h2>账单明细</h2>
+  <div class="add-box">
+    <span class="add-box-text">记一笔新收支</span>
+    <a class="button export-button btn-secondary" href="{{ export_url }}">⬇ 导出 CSV</a>
+    <a class="button add-button" href="{{ url_for('web.record_new') }}">＋ 新增记账</a>
+  </div>
+</div>
+
+<div class="summary">
+  <div class="metric">收入 {{ summary.income|money }}</div>
+  <div class="metric">支出 {{ summary.expense|money }}</div>
+  <div class="metric">结余 {{ summary.balance|money }}</div>
+  <div class="metric">
+    {{ budget_title }}
+    <span class="{{ {'normal': 'badge-ok', 'warning': 'badge-warn', 'over': 'badge-over'}.get(budget_card.budget_status, 'badge-unset') }}">
+      {% if budget_card.budget_status == 'unset' %}未设置预算{% else %}{{ budget_status_label(budget_card.budget_status) }} · {{ budget_card.budget_usage|percent }}{% endif %}
+    </span>
+  </div>
+</div>
+
+<div class="card filters">
+  <form method="get" action="{{ url_for('web.records') }}" class="filters-form">
+    <input type="month" name="month" value="{{ month }}" aria-label="月份">
+    <select name="type" aria-label="类型" data-record-type>
+      <option value="all"{% if type == 'all' %} selected{% endif %}>全部类型</option>
+      <option value="income"{% if type == 'income' %} selected{% endif %}>收入</option>
+      <option value="expense"{% if type == 'expense' %} selected{% endif %}>支出</option>
+    </select>
+    <select name="category_id" aria-label="分类" data-record-category>
+      <option value="">全部分类</option>
+      {% for c in categories %}
+      <option value="{{ c.id }}" data-type="{{ c.type }}"{% if category_id is not none and category_id == c.id %} selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">查询</button>
+    <a class="button btn-secondary filter-reset" href="{{ url_for('web.records') }}">重置</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>日期</th><th>类型</th><th>分类</th><th>金额</th><th>备注</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for x in items %}
+        <tr>
+          <td>{{ x.txn_date.isoformat() }}</td>
+          <td><span class="badge {{ 'badge-income' if x.type == 'income' else 'badge-expense' }}">{{ '收入' if x.type == 'income' else '支出' }}</span></td>
+          <td>{{ category_names.get(x.category_id, '') }}</td>
+          <td>{{ x.amount|money }}</td>
+          <td class="note-cell">{{ x.note }}</td>
+          <td class="actions-cell">
+            <a class="button btn-small" href="{{ url_for('web.record_edit', record_id=x.id) }}">编辑</a>
+            <form method="post" action="{{ url_for('web.record_delete', record_id=x.id) }}" class="inline-form" data-confirm="确认删除这条账单？">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="month" value="{{ month }}">
+              <input type="hidden" name="type" value="{{ type }}">
+              <input type="hidden" name="category_id" value="{{ category_id if category_id is not none else '' }}">
+              <input type="hidden" name="page" value="{{ page }}">
+              <button type="submit" class="btn-small btn-danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="empty-cell">暂无数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="pager">
+    {% if prev_url %}
+    <a class="button btn-secondary pager-btn" href="{{ prev_url }}">上一页</a>
+    {% else %}
+    <button type="button" class="btn-secondary pager-btn" disabled>上一页</button>
+    {% endif %}
+    <span>第 {{ page }} / {{ pages }} 页（共 {{ total }} 条）</span>
+    {% if next_url %}
+    <a class="button btn-secondary pager-btn" href="{{ next_url }}">下一页</a>
+    {% else %}
+    <button type="button" class="btn-secondary pager-btn" disabled>下一页</button>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

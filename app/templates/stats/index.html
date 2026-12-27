@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import budget_tips %}
+{% block title %}统计图表 · 小橘记账本{% endblock %}
+{% block content %}
+{% include '_flash.html' %}
+<h2>统计图表</h2>
+<div class="card filters">
+  <form method="get" action="{{ url_for('web.stats') }}" class="filters-form">
+    <div class="type-switch" role="group" aria-label="统计类型切换">
+      <span class="type-switch-label">统计口径</span>
+      {% for key, label in [('all', '全部'), ('expense', '支出'), ('income', '收入')] %}
+      <a class="seg-btn{% if type == key %} active{% endif %}" href="{{ type_links[key] }}" aria-pressed="{{ 'true' if type == key else 'false' }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+    <input type="hidden" name="type" value="{{ type }}">
+    <input type="month" name="month" value="{{ month }}" aria-label="月份" data-auto-submit>
+    <select name="category_id" aria-label="分类" data-auto-submit>
+      <option value="">全部分类</option>
+      {% for c in categories %}
+      <option value="{{ c.id }}"{% if selected_category_id == c.id %} selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">查询</button>
+  </form>
+</div>
+
+<div class="summary">
+  <div class="metric">收入 {{ data.summary.income|money }}</div>
+  <div class="metric">支出 {{ data.summary.expense|money }}</div>
+  <div class="metric">结余 {{ data.summary.balance|money }}</div>
+  <div class="metric">预算 <span class="budget-status status-{{ status }}">{{ status_label }}</span> {{ usage|percent }}</div>
+</div>
+
+<div class="budget-bar budget-bar-{{ status }}">
+  <b>预算状态：{{ status_label }} {{ usage|percent }}</b>
+  <div class="progress"><i class="bar-{{ status }}" style="width: {{ bar_width }}%"></i></div>
+  {{ budget_tips(status, usage, data.summary.budget_remaining, data.summary.expense, '未设置预算：所选月份尚未设置预算，可在“预算”页设置后查看预警进度。') }}
+  <p class="budget-rule">规则：当月支出达到预算 80% 进入预算预警，达到 100% 为已超预算。</p>
+</div>
+
+<div class="charts">
+  <div id="pie-chart" class="chart"></div>
+  <div id="bar-chart" class="chart"></div>
+  <div id="line-chart" class="chart wide"></div>
+</div>
+<script id="stats-data" type="application/json">{{ data|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/echarts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/stats.js') }}"></script>
+{% endblock %}

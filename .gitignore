@@ -5,9 +5,6 @@ __pycache__/
 .pytest_cache/
 *.log
 instance/
-frontend/node_modules/
-frontend/dist/
 pip-*/
 pytest-of-*/
 tmp/
-frontend/tmp/

@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}登录 · 小橘记账本{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="auth-inner">
+    {% include '_flash.html' %}
+    <div class="card auth-card">
+      <h1>小橘记账本</h1>
+      <form class="auth-form" method="post" action="{{ url_for('web.login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-list">
+          <div class="form-row">
+            <label for="login-username">用户名</label>
+            <input id="login-username" name="username" value="{{ username }}" autocomplete="username" placeholder="请输入用户名">
+          </div>
+          <div class="form-row">
+            <label for="login-password">密码</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码">
+          </div>
+        </div>
+        {% if error %}<p class="error form-error" role="alert">{{ error }}</p>{% endif %}
+        <div class="auth-actions">
+          <button type="submit">登录</button>
+          <a class="button btn-secondary" href="{{ url_for('web.register') }}">注册</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

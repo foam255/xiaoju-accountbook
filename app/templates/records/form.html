@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}{{ '编辑账单' if editing else '新增账单' }} · 小橘记账本{% endblock %}
+{% block content %}
+{% include '_flash.html' %}
+<div class="card form-card">
+  <h2>{{ '编辑账单' if editing else '新增账单' }}</h2>
+  <form method="post" action="{{ url_for('web.record_edit', record_id=record_id) if editing else url_for('web.record_new') }}" class="record-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="record-type">类型</label>
+    <select id="record-type" name="type" data-record-type>
+      <option value="expense"{% if form.type == 'expense' %} selected{% endif %}>支出</option>
+      <option value="income"{% if form.type == 'income' %} selected{% endif %}>收入</option>
+    </select>
+    <label for="record-category">分类</label>
+    <select id="record-category" name="category_id" data-record-category>
+      <option value="">请选择分类</option>
+      {% for c in categories %}
+      <option value="{{ c.id }}" data-type="{{ c.type }}"{% if form.category_id|string == c.id|string %} selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <label for="record-amount">金额</label>
+    <input id="record-amount" name="amount" type="number" min="0" step="any" inputmode="decimal" value="{{ form.amount }}" data-amount-step>
+    <p class="hint">金额输入框聚焦时，按 ↑ 在个位加 1、按 ↓ 在个位减 1（如 23.58 → 24.58 / 22.58），不会按 0.01 步进；也可直接输入最多两位小数。</p>
+    <label for="record-date">日期</label>
+    <input id="record-date" name="txn_date" type="date" value="{{ form.txn_date }}">
+    <label for="record-note">备注</label>
+    <input id="record-note" name="note" maxlength="255" value="{{ form.note }}">
+    {% if error %}<p class="error form-error" role="alert">{{ error }}</p>{% endif %}
+    <div class="form-actions">
+      <button type="submit">保存</button>
+      <a class="button btn-secondary" href="{{ url_for('web.records') }}">取消</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

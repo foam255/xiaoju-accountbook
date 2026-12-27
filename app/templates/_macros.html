@@ -1,0 +1,11 @@
+{% macro budget_tips(status, usage, remaining, expense, unset_text) -%}
+{% if status == 'normal' %}
+<p class="budget-tip tip-normal">预算正常：当月支出 {{ expense|money }} 元，使用率 {{ usage|percent }}（低于 80%），剩余 {{ remaining|money }} 元。</p>
+{% elif status == 'warning' %}
+<p class="budget-tip tip-warning">预算预警：当月支出已达到预算的 {{ usage|percent }}（达到 80% 进入预警），剩余 {{ remaining|money }} 元，请留意后续开支。</p>
+{% elif status == 'over' %}
+<p class="budget-tip tip-over">已超预算：当月支出已达到预算的 {{ usage|percent }}（达到 100% 即为超支），已超出 {{ remaining|abs|money }} 元。</p>
+{% else %}
+<p class="budget-tip tip-unset">{{ unset_text }}</p>
+{% endif %}
+{%- endmacro %}
